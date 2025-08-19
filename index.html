@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Wetter-App</title>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      background: linear-gradient(to bottom, #4facfe, #00f2fe);
+      color: #fff;
+      text-align: center;
+      padding: 50px;
+    }
+    #weather, #forecast {
+      margin-top: 30px;
+      padding: 20px;
+      background: rgba(0,0,0,0.3);
+      border-radius: 10px;
+      display: inline-block;
+      min-width: 300px;
+    }
+    #forecastContainer {
+      display: flex;
+      justify-content: center;
+      gap: 15px;
+      margin-top: 10px;
+    }
+    input, button, select {
+      padding: 10px;
+      margin: 5px;
+      border-radius: 5px;
+      border: none;
+    }
+    button {
+      cursor: pointer;
+      background-color: #007BFF;
+      color: #fff;
+    }
+    button:hover {
+      background-color: #0056b3;
+    }
+  </style>
+</head>
+<body>
+
+  <h1>Wetter-App</h1>
+
+  <input type="text" id="cityInput" placeholder="Stadt eingeben">
+  <button id="searchBtn">Suchen</button>
+  
+  <select id="unitSelect">
+    <option value="metric">°C</option>
+    <option value="imperial">°F</option>
+  </select>
+
+  <div id="weather">
+    <h2 id="cityName">–</h2>
+    <p id="temperature">–</p>
+    <p id="description">–</p>
+    <p id="humidity">–</p>
+    <p id="wind">–</p>
+  </div>
+
+  <div id="forecast">
+    <h3>5-Tage-Vorhersage</h3>
+    <div id="forecastContainer"></div>
+  </div>
+
+  <script>
+    const apiKey = 'bc7c51c84f6b43deb03aea491a2da254'; // <-- Hier deinen API-Key einfügen
+
+    const cityInput = document.getElementById('cityInput');
+    const searchBtn = document.getElementById('searchBtn');
+    const unitSelect = document.getElementById('unitSelect');
+
+    searchBtn.addEventListener('click', () => {
+      const city = cityInput.value;
+      const unit = unitSelect.value;
+      if(city) fetchWeatherByCity(city, unit);
+    });
+
+    window.addEventListener('load', () => {
+      if(navigator.geolocation) {
+        navigator.geolocation.getCurrentPosition(position => {
+          const lat = position.coords.latitude;
+          const lon = position.coords.longitude;
+          const unit = unitSelect.value;
+          fetchWeatherByCoords(lat, lon, unit);
+        });
+      }
+    });
+
+    async function fetchWeatherByCity(city, unit) {
+      try {
+        const weatherResp = await fetch(`https://api.openweathermap.org/data/2.5/weather?q=${city}&units=${unit}&appid=${apiKey}&lang=de`);
+        const weatherData = await weatherResp.json();
+        displayWeather(weatherData, unit);
+
+        const forecastResp = await fetch(`https://api.openweathermap.org/data/2.5/forecast?q=${city}&units=${unit}&appid=${apiKey}&lang=de`);
+        const forecastData = await forecastResp.json();
+        displayForecast(forecastData, unit);
+      } catch(err) {
+        alert('Stadt nicht gefunden oder Fehler bei API');
+      }
+    }
+
+    async function fetchWeatherByCoords(lat, lon, unit) {
+      try {
+        const weatherResp = await fetch(`https://api.openweathermap.org/data/2.5/weather?lat=${lat}&lon=${lon}&units=${unit}&appid=${apiKey}&lang=de`);
+        const weatherData = await weatherResp.json();
+        displayWeather(weatherData, unit);
+
+        const forecastResp = await fetch(`https://api.openweathermap.org/data/2.5/forecast?lat=${lat}&lon=${lon}&units=${unit}&appid=${apiKey}&lang=de`);
+        const forecastData = await forecastResp.json();
+        displayForecast(forecastData, unit);
+      } catch(err) {
+        console.log('Fehler bei API');
+      }
+    }
+
+    function displayWeather(data, unit) {
+      document.getElementById('cityName').textContent = `${data.name}, ${data.sys.country}`;
+      document.getElementById('temperature').textContent = `Temperatur: ${data.main.temp} ${unit === 'metric' ? '°C' : '°F'}`;
+      document.getElementById('description').textContent = `Wetter: ${data.weather[0].description}`;
+      document.getElementById('humidity').textContent = `Luftfeuchtigkeit: ${data.main.humidity}%`;
+      document.getElementById('wind').textContent = `Wind: ${data.wind.speed} ${unit === 'metric' ? 'm/s' : 'mph'}`;
+    }
+
+    function displayForecast(data, unit) {
+      const container = document.getElementById('forecastContainer');
+      container.innerHTML = '';
+      const daily = data.list.filter(item => item.dt_txt.includes('12:00:00'));
+      daily.forEach(day => {
+        const date = new Date(day.dt_txt);
+        const dayName = date.toLocaleDateString('de-DE', { weekday: 'short', day: 'numeric', month: 'short' });
+        const temp = day.main.temp;
+        const desc = day.weather[0].description;
+
+        const card = document.createElement('div');
+        card.style.background = 'rgba(0,0,0,0.3)';
+        card.style.padding = '10px';
+        card.style.borderRadius = '8px';
+        card.style.minWidth = '80px';
+        card.innerHTML = `<strong>${dayName}</strong><br>${temp} ${unit==='metric'?'°C':'°F'}<br>${desc}`;
+        container.appendChild(card);
+      });
+    }
+  </script>
+
+</body>
+</html>
